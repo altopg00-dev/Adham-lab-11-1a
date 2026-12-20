@@ -9,7 +9,7 @@ vi.mock("idb", () => ({
   openDB: mocks.openDB,
 }));
 
-import { loadProgress } from "./progress";
+import { loadProgress, saveCheckpoint } from "./progress";
 
 describe("loadProgress", () => {
   beforeEach(() => {
@@ -24,6 +24,18 @@ describe("loadProgress", () => {
     await expect(loadProgress()).resolves.toEqual({
       status: "ok",
       progress: { bestShards: 7, completed: true },
+    });
+  });
+
+  describe("saveCheckpoint", () => {
+    it("rejects terminal screens that should not be resumable", async () => {
+      await expect(saveCheckpoint({
+        screen: "ending",
+        nodeId: "ending",
+        strengthBadge: null,
+        windRoute: "watch",
+        bridgeApproach: "wide-base",
+      })).rejects.toThrow("Invalid adventure checkpoint.");
     });
   });
 

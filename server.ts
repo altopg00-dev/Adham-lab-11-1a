@@ -10,6 +10,11 @@ import { GoogleGenAI } from "@google/genai";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT) || 3000;
 const IS_PRODUCTION = process.env.NODE_ENV === "production";
+const HOST = process.env.HOST || (IS_PRODUCTION ? "0.0.0.0" : "127.0.0.1");
+const TRUSTED_PROXY_CIDRS = (process.env.TRUSTED_PROXY_CIDRS ?? "")
+  .split(",")
+  .map((range) => range.trim())
+  .filter(Boolean);
 
 // Lazily initialize v1beta client for Gemini 3.8 TTS models only when configured and needed.
 let audioAiClient: GoogleGenAI | null = null;
@@ -57,6 +62,7 @@ function isLikelyStaticAssetRequest(reqPath: string): boolean {
 const ALLOWED_VOICES = new Set(["Puck", "Fenrir", "Kore", "Charon", "Zephyr"]);
 const MAX_TEXT_LENGTH = 1200;
 const MAX_CACHE_ENTRIES = 80;
+const MAX_DISK_CACHE_ENTRIES = 80;
 const TTS_DISK_CACHE_DIR = path.join(os.tmpdir(), "adham-lab11-tts-cache");
 const ttsCache = new Map<string, Buffer>();
 const inFlightTts = new Map<string, Promise<Buffer>>();
@@ -70,6 +76,25 @@ const EGYPTIAN_NARRATION_STYLE =
 function getDiskCachePath(key: string): string {
   const hash = crypto.createHash("sha256").update(key).digest("hex");
   return path.join(TTS_DISK_CACHE_DIR, `${hash}.wav`);
+}
+
+function pruneDiskCache(): void {
+  try {
+    const entries = fs.readdirSync(TTS_DISK_CACHE_DIR, { withFileTypes: true })
+      .filter((entry) => entry.isFile() && entry.name.endsWith(".wav"))
+      .map((entry) => {
+        const filePath = path.join(TTS_DISK_CACHE_DIR, entry.name);
+        return { filePath, modifiedAt: fs.statSync(filePath).mtimeMs };
+      })
+      .sort((a, b) => a.modifiedAt - b.modifiedAt);
+
+    while (entries.length > MAX_DISK_CACHE_ENTRIES) {
+      const oldest = entries.shift();
+      if (oldest) fs.unlinkSync(oldest.filePath);
+    }
+  } catch {
+    /* Disk cache is best-effort. */
+  }
 }
 
 function getCachedAudio(key: string): Buffer | null {
@@ -109,6 +134,7 @@ function setCachedAudio(key: string, audio: Buffer, persist = true): void {
     try {
       fs.mkdirSync(TTS_DISK_CACHE_DIR, { recursive: true });
       fs.writeFileSync(getDiskCachePath(key), audio);
+      pruneDiskCache();
     } catch {
       /* Disk cache is best-effort. */
     }
@@ -205,10 +231,12 @@ async function generateEgyptianSpeech(text: string, voice: string): Promise<Buff
   }
 }
 
-async function startServer() {
+type SpeechGenerator = (text: string, voice: string) => Promise<Buffer>;
+
+export function createApiApp(synthesize: SpeechGenerator = generateEgyptianSpeech) {
   const app = express();
   app.disable("x-powered-by");
-  app.set("trust proxy", 1);
+  app.set("trust proxy", TRUSTED_PROXY_CIDRS.length ? TRUSTED_PROXY_CIDRS : false);
 
   app.use((_req, res, next) => {
     res.setHeader("X-Content-Type-Options", "nosniff");
@@ -257,7 +285,7 @@ async function startServer() {
     const voice = ALLOWED_VOICES.has(requestedVoice) ? requestedVoice : "Puck";
 
     try {
-      const wavBuffer = await generateEgyptianSpeech(rawText, voice);
+      const wavBuffer = await synthesize(rawText, voice);
       res.setHeader("Content-Type", "audio/wav");
       res.setHeader("Content-Length", String(wavBuffer.length));
       res.setHeader("Cache-Control", "public, max-age=86400");
@@ -294,6 +322,12 @@ async function startServer() {
     }
   });
 
+  return app;
+}
+
+async function startServer() {
+  const app = createApiApp();
+
   if (!IS_PRODUCTION) {
     const { createServer: createViteServer } = await import("vite");
     const vite = await createViteServer({
@@ -322,9 +356,11 @@ async function startServer() {
     });
   }
 
-  app.listen(PORT, "0.0.0.0", () => {
-    console.log(`ADHAM LAB 11 server running on http://0.0.0.0:${PORT}`);
+  app.listen(PORT, HOST, () => {
+    console.log(`ADHAM LAB 11 server running on http://${HOST}:${PORT}`);
   });
 }
 
-void startServer();
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  void startServer();
+}

@@ -1,6 +1,6 @@
 import Phaser from "phaser";
 import { isGateUnlocked, REQUIRED_SHARDS } from "../rules";
-import { getSceneLayout } from "../layout";
+import { getSceneLayout, scaleCoordinateBetweenViewports } from "../layout";
 import { updateJumpAssist } from "../jumpAssist";
 import { getBackflipSpinProgress } from "../../app/backflipPhysics";
 import {
@@ -89,6 +89,8 @@ export class AdhamScene extends Phaser.Scene {
   create() {
     this.load.off("loaderror", this.loadErrorHandler);
     const { width, height } = this.scale;
+    let previousWidth = width;
+    let previousHeight = height;
     const layout = getSceneLayout(width, height);
     const heroHeight = layout.portrait ? 150 : 100;
     const heroWidth = heroHeight * (192 / 320);
@@ -211,9 +213,11 @@ export class AdhamScene extends Phaser.Scene {
       this.physics.world.setBounds(0, 0, size.width, size.height);
       ground.setPosition(size.width / 2, next.groundCenterY).setDisplaySize(size.width, 70).refreshBody();
       platform.setPosition(next.platform.x, next.platform.y).setDisplaySize(next.platform.width, 18).refreshBody();
-      this.player.x = Phaser.Math.Clamp(this.player.x / width * size.width, heroWidth / 2 + 8, size.width - heroWidth / 2 - 8);
-      this.player.y = Phaser.Math.Clamp(this.player.y / height * size.height, heroHeight / 2 + 24, next.groundTopY - heroHeight / 2);
+      this.player.x = Phaser.Math.Clamp(scaleCoordinateBetweenViewports(this.player.x, previousWidth, size.width), heroWidth / 2 + 8, size.width - heroWidth / 2 - 8);
+      this.player.y = Phaser.Math.Clamp(scaleCoordinateBetweenViewports(this.player.y, previousHeight, size.height), heroHeight / 2 + 24, next.groundTopY - heroHeight / 2);
       this.gate.setPosition(next.gate.x, next.gate.y);
+      previousWidth = size.width;
+      previousHeight = size.height;
     };
     this.scale.on(Phaser.Scale.Events.RESIZE, this.resizeHandler);
 
