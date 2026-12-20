@@ -74,6 +74,17 @@ const glossaries = [
 
 export type PortalIndex = 0 | 1 | 2 | 3;
 
+export function startPortalChallenge(
+  stopNarration: () => void,
+  clearProgress: () => void,
+  enter: () => void,
+  previewOnly: boolean,
+): void {
+  stopNarration();
+  if (!previewOnly) clearProgress();
+  enter();
+}
+
 const extraDetails = [
   "سرّ سوبر دودو: بص على نور الفطر الأزرق وخُد وقتك قبل ما تنط، كل قفزة فوق المنصة فرصة جديدة يا بطل!",
   "لما لاحظ أدهم إن قلبه بيدق بسرعة، حط إيده على صدره وعدّ أنفاسه بهدوء. حسّ إن عنده وقت يختار خطوته الجاية.",
@@ -267,10 +278,12 @@ export default function PortalScreen({ initial, previewOnly = false, onBack, onE
         onNext={next}
         onChoose={choose}
         onRestart={reread}
-        onPlayGame={() => {
-          narrator.stop();
-          onEnter(0, choice ?? 0);
-        }}
+        onPlayGame={() => startPortalChallenge(
+          narrator.stop,
+          clearPortalProgress,
+          () => onEnter(0, choice ?? 0),
+          previewOnly,
+        )}
         onPlayBoardGame={() => {
           narrator.stop();
           setMarioView("board");
@@ -312,11 +325,12 @@ export default function PortalScreen({ initial, previewOnly = false, onBack, onE
         onNext={next}
         onChoose={choose}
         onRestart={reread}
-        onPlayGame={() => {
-          narrator.stop();
-          if (!previewOnly) clearPortalProgress();
-          onEnter(1, choice ?? 0);
-        }}
+        onPlayGame={() => startPortalChallenge(
+          narrator.stop,
+          clearPortalProgress,
+          () => onEnter(1, choice ?? 0),
+          previewOnly,
+        )}
       />
     );
   }
@@ -354,11 +368,12 @@ export default function PortalScreen({ initial, previewOnly = false, onBack, onE
         onNext={next}
         onChoose={choose}
         onRestart={reread}
-        onPlayGame={() => {
-          narrator.stop();
-          if (!previewOnly) clearPortalProgress();
-          onEnter(2, choice ?? 0);
-        }}
+        onPlayGame={() => startPortalChallenge(
+          narrator.stop,
+          clearPortalProgress,
+          () => onEnter(2, choice ?? 0),
+          previewOnly,
+        )}
       />
     );
   }
@@ -486,7 +501,12 @@ export default function PortalScreen({ initial, previewOnly = false, onBack, onE
           {step === 4 && <button className="secondary-action" onClick={reread}>↻ اقرأ الحكاية من البداية</button>}
           {step === 4 && <button className="secondary-action" onClick={revisitChoice}>جرّب اختيارًا آخر</button>}
           {step === 2 ? portal.choices.map((option, index) => <button className="story-action" key={option.label} onClick={() => choose(index)}>{option.label}</button>)
-            : step === 4 ? <button className="story-action" onClick={() => { narrator.stop(); if (!previewOnly) clearPortalProgress(); onEnter(selected!, choice ?? 0); }}>ابدأ التحدّي ▶</button>
+            : step === 4 ? <button className="story-action" onClick={() => startPortalChallenge(
+              narrator.stop,
+              clearPortalProgress,
+              () => onEnter(selected!, choice ?? 0),
+              previewOnly,
+            )}>ابدأ التحدّي ▶</button>
             : <button className="story-action" aria-label="انتقل إلى الجزء التالي" onClick={next}>كمّل الحكاية ←</button>}
         </div>
         {step === 4 && <section aria-label="تأمل في الحكاية" className="narrator-note">

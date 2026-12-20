@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { getGameViewport, getSceneLayout } from "./layout";
+import { getGameViewport, getSceneLayout, scaleCoordinateBetweenViewports } from "./layout";
 
 describe("responsive game layout", () => {
   it("selects a portrait canvas for a portrait mobile viewport", () => {
@@ -9,6 +9,14 @@ describe("responsive game layout", () => {
   it("keeps the established landscape canvas on desktop and landscape phones", () => {
     expect(getGameViewport(1440, 900)).toEqual({ width: 960, height: 540 });
     expect(getGameViewport(844, 390)).toEqual({ width: 960, height: 540 });
+  });
+
+  it("preserves a player's normalized position across successive viewport resizes", () => {
+    const originalX = 240;
+    const afterFirstResize = scaleCoordinateBetweenViewports(originalX, 960, 1200);
+    const afterSecondResize = scaleCoordinateBetweenViewports(afterFirstResize, 1200, 720);
+
+    expect(afterSecondResize / 720).toBeCloseTo(originalX / 960);
   });
 
   it("places all portrait collectibles, player, platform, and gate inside the playfield", () => {

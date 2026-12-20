@@ -12,6 +12,10 @@ export type SceneLayout = {
   gate: { x: number; y: number };
 };
 
+export function scaleCoordinateBetweenViewports(position: number, previousExtent: number, nextExtent: number): number {
+  return position / previousExtent * nextExtent;
+}
+
 export function getGameViewport(viewWidth: number, viewHeight: number): GameViewport {
   const portrait = viewHeight > viewWidth;
   const aspect = portrait ? 9 / 16 : 16 / 9;

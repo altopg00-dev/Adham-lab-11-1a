@@ -157,7 +157,8 @@ function GameApp() {
       screen === "visual-vault" ||
       screen === "logic-core" ||
       screen === "gallery" ||
-      screen === "highway-game"
+      screen === "highway-game" ||
+      screen === "ending"
     ) return;
     let active = true;
     const next: AdventureCheckpoint = {
